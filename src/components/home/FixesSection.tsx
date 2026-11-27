@@ -43,7 +43,7 @@ export function FixesSection() {
   const stepY = (el: HTMLElement, i: number) => el.offsetTop + ((el.offsetHeight - innerHeight) * (i + REST)) / N
   const jump = (i: number) => { if (section.current) scrollToY(stepY(section.current, i)) }
 
-  // Steps: while the section is pinned, each wheel flick, key press or swipe moves one issue.
+  // Steps: from the top of the hero through each issue, each wheel flick, key press or swipe moves one stop.
   // Input during a glide queues up: press down twice and it glides straight on to the issue after next.
   // Past the first or last issue, input falls through to normal scrolling so you can leave.
   useEffect(() => {
@@ -51,26 +51,29 @@ export function FixesSection() {
     let goal = 0, glideEnd = 0, touchY: number | null = null
     let lastWheel = 0, lastAbs = 0, wheelStepped = false
     const gliding = () => performance.now() < glideEnd
-    // the next issue in a direction, from where the glide is headed (or where the page is); null when that leaves the section
+    // stops: the top of the hero, then each issue
+    const stops = (el: HTMLElement) => [0, ...ISSUES.map((_, i) => stepY(el, i))]
+    // the next stop in a direction, from where the glide is headed (or where the page is); null when that leaves the stops
     const next = (dir: 1 | -1) => {
       const el = section.current
       if (!el) return null
+      const ys = stops(el)
       let from = goal
       if (!gliding()) {
-        const p = (scrollY - el.offsetTop) / Math.max(1, el.offsetHeight - innerHeight)
-        if (p < -0.01 || p > 1.01) return null                        // not pinned
-        const at = p * N - REST                                        // issues rest at whole numbers
-        from = dir > 0 ? Math.floor(at + 0.02) : Math.ceil(at - 0.02)
+        const y = scrollY
+        if (y > el.offsetTop + el.offsetHeight - innerHeight + 2) return null   // below the section: scroll normally
+        const above = ys.findIndex((v) => v >= y - 2)
+        from = dir > 0 ? ys.filter((v) => v <= y + 2).length - 1 : above === -1 ? ys.length : above
       }
       const i = from + dir
-      return i >= 0 && i < N ? i : null
+      return i >= 0 && i < ys.length ? i : null
     }
     // true when the input was used: it started or extended a glide, or arrived mid-glide
     const step = (dir: 1 | -1) => {
       const i = next(dir), el = section.current
       if (i === null || !el) return gliding()
       goal = i; glideEnd = performance.now() + GLIDE * 1000
-      scrollToY(stepY(el, i), GLIDE)                                   // Lenis bends the running glide toward the new goal
+      scrollToY(stops(el)[i], GLIDE)                                   // Lenis bends the running glide toward the new goal
       return true
     }
     const onWheel = (e: WheelEvent) => {
@@ -86,7 +89,9 @@ export function FixesSection() {
       if ((e.target as HTMLElement).closest?.('input, textarea, select, [contenteditable]')) return
       const dir = e.key === 'ArrowDown' || e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey) ? 1
         : e.key === 'ArrowUp' || e.key === 'PageUp' || (e.key === ' ' && e.shiftKey) ? -1 : 0
-      if (dir && step(dir)) e.preventDefault()
+      if (!dir) return
+      // holding a key is one press: auto-repeats don't step, but still don't let the page creep
+      if (e.repeat ? gliding() || next(dir) !== null : step(dir)) e.preventDefault()
     }
     const onTouchStart = (e: TouchEvent) => { touchY = e.touches[0].clientY }
     const onTouchMove = (e: TouchEvent) => {

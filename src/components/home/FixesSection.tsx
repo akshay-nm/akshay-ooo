@@ -10,7 +10,7 @@ import { scrollToY } from './SmoothScroll'
 
 gsap.registerPlugin(ScrollTrigger, useGSAP)
 
-const FixesScene = dynamic(() => import('./FixesScene'), { ssr: false })
+const FixesScene = dynamic(() => import('./scenes').then((m) => m.FixesScene), { ssr: false })
 
 export type FixProgress = { idx: number; f: number }
 const N = ISSUES.length

@@ -10,8 +10,8 @@ gsap.registerPlugin(ScrollTrigger)
 let lenis: Lenis | null = null
 
 // Scrolls to a page offset through Lenis when it's running, natively otherwise.
-export function scrollToY(y: number) {
-  if (lenis) lenis.scrollTo(y)
+export function scrollToY(y: number, duration?: number) {
+  if (lenis) lenis.scrollTo(y, duration ? { duration } : undefined)
   else window.scrollTo({ top: y })
 }
 

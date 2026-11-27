@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { Canvas, useFrame, useThree, type RootState } from '@react-three/fiber'
-import { PerformanceMonitor, useGLTF } from '@react-three/drei'
+import { PerformanceMonitor } from '@react-three/drei'
 import { Bloom, EffectComposer, ToneMapping } from '@react-three/postprocessing'
 import { ToneMappingMode } from 'postprocessing'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -12,20 +12,11 @@ import { ISSUES } from './content'
 import { stageOf, type FixProgress } from './FixesSection'
 import { holo, type Holo } from './hologram'
 
-const AVATAR_URL = '/models/avatar.glb'
 const RED = new THREE.Color(1.3, 0.24, 0.22)
 const GREEN = new THREE.Color(0.3, 1.35, 0.78)
 const BLUE = new THREE.Color(0.6, 1.2, 2.2)
-const V = new THREE.Vector3(0.95, 0.72, 0.55) // where the vignette floats
-const JOINTS = ['Head', 'Torso', 'ArmRUpper', 'ArmRFore', 'ArmLUpper', 'ArmLFore'] as const
-type Joint = (typeof JOINTS)[number]
-type Pose = Record<Joint, [number, number, number]>
-const POSES: Record<'inspect' | 'type' | 'win', Pose> = {
-  inspect: { Head: [0.12, 0.42, 0.14], Torso: [0.03, 0.12, 0], ArmRUpper: [-1.1, 0, 0.42], ArmRFore: [-1.75, 0, 0], ArmLUpper: [-0.15, 0, -0.05], ArmLFore: [-0.35, 0, 0] },
-  type: { Head: [0.28, 0.28, 0], Torso: [0.1, 0.05, 0], ArmRUpper: [-0.62, 0, 0.16], ArmRFore: [-1.05, 0, 0], ArmLUpper: [-0.62, 0, -0.16], ArmLFore: [-1.05, 0, 0] },
-  win: { Head: [-0.12, 0.3, 0], Torso: [-0.04, 0.1, 0], ArmRUpper: [-0.25, 0, -0.08], ArmRFore: [-0.6, 0, 0], ArmLUpper: [-0.3, 0, 2.35], ArmLFore: [-0.9, 0, 0] },
-}
-
+const V = new THREE.Vector3(0.7, 0.62, 0.8) // where the illustration floats: in front of the screen, clear of the copy
+const V_SCALE = 1.9
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x))
 const ease = (x: number) => { const c = clamp01(x); return c * c * (3 - 2 * c) }
 const hot = (c: THREE.Color, opacity = 1) => new THREE.MeshBasicMaterial({ color: c.clone(), toneMapped: false, transparent: true, opacity })
@@ -163,30 +154,24 @@ function buildFixes() {
   return {
     screen,
     vignettes: makeVignettes(),
-    ringMat: hot(GREEN), discMat: hot(GREEN, 0.5),
-    keyboardMat: new THREE.MeshBasicMaterial({ color: BLUE.clone().multiplyScalar(0.35), toneMapped: false, transparent: true, opacity: 0, side: THREE.DoubleSide }),
-    keyboardEdgeMat: new THREE.LineBasicMaterial({ color: BLUE, toneMapped: false, transparent: true, opacity: 0 }),
-    keyboardEdges: new THREE.EdgesGeometry(new THREE.PlaneGeometry(0.62, 0.22)),
-    sparkGeo: new THREE.SphereGeometry(0.012, 8, 8),
+    discMat: hot(GREEN, 0.5),
     grid: new THREE.GridHelper(12, 24, 0x1d2a3a, 0x121a26),
     screenGeo: new RoundedBoxGeometry(1.56, 1.0, 0.04, 4, 0.02),
   }
 }
 type Fixes = ReturnType<typeof buildFixes>
 
-type Live = { shownIdx: number; shownStage: number; swap: number; sparks: Array<{ m: THREE.Mesh; t: number; from: THREE.Vector3; to: THREE.Vector3 }> }
+type Live = { shownIdx: number; shownStage: number; swap: number }
 type Ctx = {
   g: Fixes; st: Live; progress: React.RefObject<FixProgress>; reduce: boolean
-  world: React.RefObject<THREE.Group | null>; avatar: React.RefObject<THREE.Group | null>; keyboard: React.RefObject<THREE.Group | null>
+  world: React.RefObject<THREE.Group | null>
   hologram: React.RefObject<{ main: Holo; vignettes: Holo[] } | null>
-  screenGroup: React.RefObject<THREE.Group | null>; joints: Partial<Record<Joint, THREE.Object3D>>; rest: Partial<Record<Joint, THREE.Euler>>
 }
-const kbWorld = new THREE.Vector3()
 
 // One frame of the section. Outside the component because it mutates three.js objects every frame.
-function stepFixes({ g, st, progress, reduce, world, avatar, keyboard, screenGroup, joints, rest, hologram }: Ctx, state: RootState, delta: number) {
-  const w = world.current, av = avatar.current, kb = keyboard.current, scr = screenGroup.current
-  if (!w || !av || !kb || !scr) return
+function stepFixes({ g, st, progress, reduce, world, hologram }: Ctx, state: RootState, delta: number) {
+  const w = world.current
+  if (!w) return
   const dt = Math.min(delta, 0.05), t = state.clock.elapsedTime
   const { idx, f } = progress.current
   const stage = stageOf(f)
@@ -195,11 +180,11 @@ function stepFixes({ g, st, progress, reduce, world, avatar, keyboard, screenGro
   st.shownIdx = idx; st.shownStage = stage
   const k = ease((f - 0.45) / 0.3) // how fixed the current issue is
 
-  // framing: avatar and screen on the right on wide screens, centred above the panel on phones
+  // framing: illustration and screen on the right on wide screens, centred above the panel on phones
   const aspect = state.size.width / state.size.height
   const wide = state.size.width > 820
   if (wide) {
-    w.position.set(Math.min(1.6, aspect * 0.95), 0, 0)
+    w.position.set(Math.min(0.9, aspect * 0.5), 0, 0)   // the illustration and screen sit right of the copy panel
     state.camera.position.set(0.6, 1.6, 7.2)
     state.camera.lookAt(0.15 + w.position.x * 0.35, 1.05, 0)
   } else {
@@ -224,49 +209,9 @@ function stepFixes({ g, st, progress, reduce, world, avatar, keyboard, screenGro
   st.swap = Math.min(1, st.swap + dt * 3)
   const v = g.vignettes[idx]
   v.update(t, k, f)
-  v.grp.scale.setScalar(Math.max(0.001, ease(st.swap)))
-  v.grp.position.y = V.y + Math.sin(t * 1.4) * 0.03
-  g.ringMat.color.lerpColors(RED, GREEN, k)
+  v.grp.scale.setScalar(V_SCALE * Math.max(0.001, ease(st.swap)))
+  v.grp.position.y = V.y + Math.sin(t * 1.4) * 0.05
   g.discMat.color.lerpColors(RED, GREEN, k)
-
-  // pose: inspect while broken, type while fixing, celebrate when fixed
-  const wType = ease((f - 0.38) / 0.08) * (1 - ease((f - 0.74) / 0.06))
-  const wWin = ease((f - 0.74) / 0.06)
-  const wInspect = Math.max(0, 1 - wType - wWin)
-  const smooth = 1 - Math.exp(-dt * 10)
-  for (const j of JOINTS) {
-    const p = joints[j], r = rest[j]
-    if (!p || !r) continue
-    const a = POSES.inspect[j], b = POSES.type[j], c = POSES.win[j]
-    let x = a[0] * wInspect + b[0] * wType + c[0] * wWin
-    let y = a[1] * wInspect + b[1] * wType + c[1] * wWin
-    let z = a[2] * wInspect + b[2] * wType + c[2] * wWin
-    if (j === 'ArmLFore') x += Math.sin(t * 22) * 0.12 * wType
-    if (j === 'ArmRFore') x += Math.sin(t * 22 + 1.7) * 0.12 * wType
-    if (j === 'Head') { x += Math.sin(t * 9) * 0.1 * wWin + Math.sin(t * 1.3) * 0.03; y += Math.sin(t * 0.7) * 0.05 * wInspect }
-    if (j === 'ArmLUpper') z += Math.sin(t * 9) * 0.12 * wWin
-    p.rotation.x += (r.x + x - p.rotation.x) * smooth
-    p.rotation.y += (r.y + y - p.rotation.y) * smooth
-    p.rotation.z += (r.z + z - p.rotation.z) * smooth
-  }
-  av.position.y = Math.abs(Math.sin(t * 9)) * 0.035 * wWin + Math.sin(t * 2) * 0.004
-  g.keyboardMat.opacity = wType * 0.55
-  g.keyboardEdgeMat.opacity = wType
-  kb.visible = wType > 0.01
-
-  // sparks fly from the keyboard to the screen while fixing
-  if (wType > 0.5 && !reduce && Math.random() < 0.5) {
-    const m = new THREE.Mesh(g.sparkGeo, hot(GREEN))
-    w.worldToLocal(kb.getWorldPosition(kbWorld))
-    m.position.copy(kbWorld); m.position.x += (Math.random() - 0.5) * 0.3
-    w.add(m)
-    st.sparks.push({ m, t: 0, from: m.position.clone(), to: scr.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.0, (Math.random() - 0.5) * 0.6, 0.05)) })
-  }
-  for (let i = st.sparks.length - 1; i >= 0; i--) {
-    const s = st.sparks[i]; s.t += dt * 1.6
-    s.m.position.lerpVectors(s.from, s.to, ease(s.t)); s.m.position.y += Math.sin(s.t * Math.PI) * 0.25
-    if (s.t >= 1) { w.remove(s.m); (s.m.material as THREE.Material).dispose(); st.sparks.splice(i, 1) }
-  }
 }
 
 function Environment() {
@@ -277,39 +222,24 @@ function Environment() {
 }
 
 function Stage({ progress, reduce }: { progress: React.RefObject<FixProgress>; reduce: boolean }) {
-  const { scene: model, nodes } = useGLTF(AVATAR_URL)
   const g = useMemo(() => buildFixes(), [])
   const world = useRef<THREE.Group>(null)
-  const avatar = useRef<THREE.Group>(null)
-  const keyboard = useRef<THREE.Group>(null)
-  const screenGroup = useRef<THREE.Group>(null)
-  const st = useRef<Live>({ shownIdx: -1, shownStage: -1, swap: 1, sparks: [] })
+  const st = useRef<Live>({ shownIdx: -1, shownStage: -1, swap: 1 })
   const hologram = useRef<{ main: Holo; vignettes: Holo[] } | null>(null)
-  const joints = useMemo(() => Object.fromEntries(JOINTS.map((j) => [j, nodes[j]])) as Partial<Record<Joint, THREE.Object3D>>, [nodes])
-  const rest = useMemo(() => Object.fromEntries(JOINTS.map((j) => [j, nodes[j]?.rotation.clone()])) as Partial<Record<Joint, THREE.Euler>>, [nodes])
 
-  useEffect(() => {
-    model.traverse((o) => {
-      const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined
-      if (!m) return
-      m.envMapIntensity = 0.6
-      if (m.name === 'Shoe') m.color.setScalar(0.45) // white shoes were bright enough to glow
-    })
-  }, [model])
-
-  // the avatar, props and vignettes render as hologram particles; the incident screen stays solid so it reads
+  // the illustrations render as hologram particles; the incident screen stays solid so it reads
   useEffect(() => {
     if (!world.current) return
-    const vignettes = g.vignettes.map((v) => holo(v.grp, { density: 3000, size: 16 }))
+    const vignettes = g.vignettes.map((v) => holo(v.grp, { density: 7000, size: 15 }))
     const main = holo(world.current, {
       density: 1000, size: 13, tintK: 0.55,
       skip: (m) => { const mat = m.material as THREE.MeshPhysicalMaterial; return !!mat.map || mat.transmission > 0 },
     })
     hologram.current = { main, vignettes }
     return () => { main.dispose(); vignettes.forEach((v) => v.dispose()); hologram.current = null }
-  }, [g, model])
+  }, [g])
 
-  useFrame((state, delta) => stepFixes({ g, st: st.current, progress, reduce, world, avatar, keyboard, screenGroup, joints, rest, hologram }, state, delta))
+  useFrame((state, delta) => stepFixes({ g, st: st.current, progress, reduce, world, hologram }, state, delta))
 
   return (
     <>
@@ -318,10 +248,10 @@ function Stage({ progress, reduce }: { progress: React.RefObject<FixProgress>; r
       <directionalLight color={0x3ee08f} intensity={3.2} position={[-3, 2.5, -2.5]} />
       <group ref={world}>
         <primitive object={g.grid} />
-        <mesh material={g.discMat} rotation={[-Math.PI / 2, 0, 0]} position={[-0.55, 0.005, 0]}>
-          <ringGeometry args={[0.55, 0.6, 96]} />
+        <mesh material={g.discMat} rotation={[-Math.PI / 2, 0, 0]} position={[V.x, 0.005, V.z]}>
+          <ringGeometry args={[0.66, 0.7, 128]} />
         </mesh>
-        <group ref={screenGroup} position={[0.82, 1.42, 0.1]} rotation={[0, -0.42, 0]}>
+        <group position={[0.82, 1.75, 0.1]} rotation={[0, -0.42, 0]}>
           <mesh geometry={g.screenGeo}>
             <meshPhysicalMaterial color={0xffffff} roughness={0.1} transmission={1} thickness={0.2} transparent opacity={0.35} />
           </mesh>
@@ -330,21 +260,7 @@ function Stage({ progress, reduce }: { progress: React.RefObject<FixProgress>; r
             <meshBasicMaterial map={g.screen.tex} transparent toneMapped={false} />
           </mesh>
         </group>
-        <mesh position={[0.95, 0.32, 0.55]}>
-          <cylinderGeometry args={[0.42, 0.46, 0.06, 64]} />
-          <meshStandardMaterial color={0x0d1320} roughness={0.4} metalness={0.6} />
-        </mesh>
-        <mesh material={g.ringMat} rotation={[Math.PI / 2, 0, 0]} position={[0.95, 0.355, 0.55]}>
-          <torusGeometry args={[0.44, 0.008, 8, 96]} />
-        </mesh>
         {g.vignettes.map((v, i) => <primitive key={i} object={v.grp} />)}
-        <group ref={avatar} position={[-0.55, 0, 0]} rotation={[0, 0.62, 0]}>
-          <primitive object={model} />
-          <group ref={keyboard} position={[0, 0.86, 0.48]} rotation={[-Math.PI / 2 + 0.25, 0, 0]}>
-            <mesh material={g.keyboardMat}><planeGeometry args={[0.62, 0.22]} /></mesh>
-            <lineSegments geometry={g.keyboardEdges} material={g.keyboardEdgeMat} />
-          </group>
-        </group>
       </group>
     </>
   )
@@ -382,4 +298,3 @@ export default function FixesScene({ progress }: { progress: React.RefObject<Fix
   )
 }
 
-useGLTF.preload(AVATAR_URL)

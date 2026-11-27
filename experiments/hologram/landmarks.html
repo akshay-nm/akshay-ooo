@@ -1,0 +1,28 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Face mesh fit</title>
+<style>body{margin:0;background:#111;color:#ddd;font:13px monospace} canvas{max-width:100%;display:block}</style>
+<canvas id="c"></canvas>
+<pre id="out">fitting…</pre>
+<script type="module">
+// Runs MediaPipe Face Landmarker locally in the browser on front.jpg and draws the fitted 478-point mesh.
+import { FaceLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+const img = new Image(); img.src = "front.jpg"; await img.decode();
+const files = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
+const fl = await FaceLandmarker.createFromOptions(files, {
+  baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task" },
+  runningMode: "IMAGE", numFaces: 1,
+});
+const res = fl.detect(img);
+const lm = res.faceLandmarks[0];
+const W = img.naturalWidth, H = img.naturalHeight;
+const c = document.getElementById("c"); c.width = W; c.height = H;
+const g = c.getContext("2d"); g.drawImage(img, 0, 0);
+g.strokeStyle = "rgba(62,224,143,.7)"; g.lineWidth = 1;
+for (const { start, end } of FaceLandmarker.FACE_LANDMARKS_TESSELATION) {
+  g.beginPath(); g.moveTo(lm[start].x * W, lm[start].y * H); g.lineTo(lm[end].x * W, lm[end].y * H); g.stroke();
+}
+// pixels; z uses the same scale as x (MediaPipe convention), negative = towards the camera
+window.MESH = { width: W, height: H, points: lm.map(p => [+(p.x * W).toFixed(1), +(p.y * H).toFixed(1), +(p.z * W).toFixed(1)]) };
+document.getElementById("out").textContent = `fitted ${lm.length} points`;
+</script>

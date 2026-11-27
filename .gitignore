@@ -39,3 +39,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+# raw photos of me stay local
+experiments/hologram/*.jpg
+experiments/hologram/*.png
+experiments/hologram/head-photos/

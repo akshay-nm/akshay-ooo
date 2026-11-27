@@ -4,7 +4,7 @@ import './globals.css'
 
 export const metadata: Metadata = {
   title: 'Akshay Kumar - Full-Stack Engineer',
-  description: 'Full-stack engineer specializing in accounting systems and financial infrastructure.',
+  description: 'Full-stack engineer for SaaS teams. Web apps planned from intent, AI-driven development kept on track, no awkward surprises in production.',
 }
 
 export const viewport: Viewport = {

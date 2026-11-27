@@ -10,6 +10,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { ISSUES } from './content'
 import { stageOf, type FixProgress } from './FixesSection'
+import { holo, type Holo } from './hologram'
 
 const AVATAR_URL = '/models/avatar.glb'
 const RED = new THREE.Color(1.3, 0.24, 0.22)
@@ -177,12 +178,13 @@ type Live = { shownIdx: number; shownStage: number; swap: number; sparks: Array<
 type Ctx = {
   g: Fixes; st: Live; progress: React.RefObject<FixProgress>; reduce: boolean
   world: React.RefObject<THREE.Group | null>; avatar: React.RefObject<THREE.Group | null>; keyboard: React.RefObject<THREE.Group | null>
+  hologram: React.RefObject<{ main: Holo; vignettes: Holo[] } | null>
   screenGroup: React.RefObject<THREE.Group | null>; joints: Partial<Record<Joint, THREE.Object3D>>; rest: Partial<Record<Joint, THREE.Euler>>
 }
 const kbWorld = new THREE.Vector3()
 
 // One frame of the section. Outside the component because it mutates three.js objects every frame.
-function stepFixes({ g, st, progress, reduce, world, avatar, keyboard, screenGroup, joints, rest }: Ctx, state: RootState, delta: number) {
+function stepFixes({ g, st, progress, reduce, world, avatar, keyboard, screenGroup, joints, rest, hologram }: Ctx, state: RootState, delta: number) {
   const w = world.current, av = avatar.current, kb = keyboard.current, scr = screenGroup.current
   if (!w || !av || !kb || !scr) return
   const dt = Math.min(delta, 0.05), t = state.clock.elapsedTime
@@ -206,6 +208,17 @@ function stepFixes({ g, st, progress, reduce, world, avatar, keyboard, screenGro
     const z = Math.min(16, Math.max(8.6, 3.4 / (0.536 * aspect)))
     state.camera.position.set(0.35, 1.9, z)
     state.camera.lookAt(0.35, -0.2, 0)
+  }
+
+  // materialise as the section scrolls in, dematerialise as it leaves; each issue's vignette does the same
+  const h = hologram.current
+  if (h) {
+    const top = state.gl.domElement.getBoundingClientRect().top / innerHeight
+    const on = ease((1 - top) / 0.8) * (1 - ease(-top / 0.7))
+    const H = state.size.height, pr = state.viewport.dpr
+    h.main.update(t, on, H, pr)
+    const vk = reduce ? 1 : ease(f / 0.12) * (idx === ISSUES.length - 1 ? 1 : ease((1 - f) / 0.12))
+    h.vignettes[idx].update(t, on * vk, H, pr)
   }
 
   st.swap = Math.min(1, st.swap + dt * 3)
@@ -271,6 +284,7 @@ function Stage({ progress, reduce }: { progress: React.RefObject<FixProgress>; r
   const keyboard = useRef<THREE.Group>(null)
   const screenGroup = useRef<THREE.Group>(null)
   const st = useRef<Live>({ shownIdx: -1, shownStage: -1, swap: 1, sparks: [] })
+  const hologram = useRef<{ main: Holo; vignettes: Holo[] } | null>(null)
   const joints = useMemo(() => Object.fromEntries(JOINTS.map((j) => [j, nodes[j]])) as Partial<Record<Joint, THREE.Object3D>>, [nodes])
   const rest = useMemo(() => Object.fromEntries(JOINTS.map((j) => [j, nodes[j]?.rotation.clone()])) as Partial<Record<Joint, THREE.Euler>>, [nodes])
 
@@ -283,7 +297,19 @@ function Stage({ progress, reduce }: { progress: React.RefObject<FixProgress>; r
     })
   }, [model])
 
-  useFrame((state, delta) => stepFixes({ g, st: st.current, progress, reduce, world, avatar, keyboard, screenGroup, joints, rest }, state, delta))
+  // the avatar, props and vignettes render as hologram particles; the incident screen stays solid so it reads
+  useEffect(() => {
+    if (!world.current) return
+    const vignettes = g.vignettes.map((v) => holo(v.grp, { density: 3000, size: 16 }))
+    const main = holo(world.current, {
+      density: 1000, size: 13, tintK: 0.55,
+      skip: (m) => { const mat = m.material as THREE.MeshPhysicalMaterial; return !!mat.map || mat.transmission > 0 },
+    })
+    hologram.current = { main, vignettes }
+    return () => { main.dispose(); vignettes.forEach((v) => v.dispose()); hologram.current = null }
+  }, [g, model])
+
+  useFrame((state, delta) => stepFixes({ g, st: st.current, progress, reduce, world, avatar, keyboard, screenGroup, joints, rest, hologram }, state, delta))
 
   return (
     <>

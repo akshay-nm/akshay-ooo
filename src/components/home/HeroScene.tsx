@@ -9,6 +9,7 @@ import { ToneMappingMode } from 'postprocessing'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { heroStore, PHASE, phaseAt } from './heroStore'
+import { holo, type Holo } from './hologram'
 
 const BG = '#07090F'
 const GREEN = new THREE.Color('#3EE08F')
@@ -52,7 +53,7 @@ function buildSystem() {
   const nodes = CONTEXTS.map(() => ({
     edgeMat: new THREE.LineDashedMaterial({ color: 0x7fb4ff, dashSize: 0.08, gapSize: 0.06, transparent: true }),
     coreMat: new THREE.MeshStandardMaterial({ color: 0x06140d, emissive: GREEN, emissiveIntensity: 0.7, flatShading: true }),
-    pulse: 0,
+    pulse: 0, pulseColor: new THREE.Color(),
   }))
   const links = LINKS.map(([a, b]) => {
     const A = new THREE.Vector3(...CONTEXTS[a].p)
@@ -89,7 +90,6 @@ function buildSystem() {
     tubeMat: new THREE.MeshBasicMaterial({ color: 0x2a3a52 }),
     evGeo: new THREE.CapsuleGeometry(0.055, 0.22, 8, 16), evMat: hot(HOT_GREEN),
     ackGeo: new THREE.SphereGeometry(0.05, 20, 20), ackMat: hot(WHITE),
-    ringGeo: new THREE.RingGeometry(0.78, 0.82, 128),
     bugGeo: new THREE.TetrahedronGeometry(0.07), bugMat: hot(RED),
     gateMat: hot(AI.clone().multiplyScalar(0.5)),
     // <line> in JSX means the SVG element, so the trail is a plain three.js object
@@ -100,7 +100,6 @@ function buildSystem() {
 type System = ReturnType<typeof buildSystem>
 
 type Traveller = { m: THREE.Mesh; link: number; forward: boolean; ack: boolean; t: number; dur: number }
-type Ring = { m: THREE.Mesh; mat: THREE.MeshBasicMaterial; t: number; size: number }
 type Bug = { m: THREE.Mesh; v: THREE.Vector3; age: number }
 
 // scratch objects reused every frame
@@ -110,7 +109,7 @@ const dummy = new THREE.Object3D()
 const col = new THREE.Color()
 
 type Live = {
-  start: number; spawn: number; travellers: Traveller[]; rings: Ring[]; bugs: Bug[]
+  start: number; spawn: number; travellers: Traveller[]; bugs: Bug[]
   hop: null | { curve: THREE.CatmullRomCurve3; t: number; passed: boolean; next: number }
   agentAt: number; gateFlash: number; lastBug: number; story: number; pointer: THREE.Vector2; target: THREE.Vector2; scroll: number
 }
@@ -118,11 +117,11 @@ type Ctx = {
   world: React.RefObject<THREE.Group | null>; nodeRefs: React.RefObject<Array<THREE.Group | null>>; labelRefs: React.RefObject<Array<HTMLDivElement | null>>
   gateRef: React.RefObject<THREE.Mesh | null>; agentRef: React.RefObject<THREE.Mesh | null>
   gateLabel: React.RefObject<HTMLDivElement | null>; agentLabel: React.RefObject<HTMLDivElement | null>
-  g: System; st: Live; reduce: boolean
+  g: System; st: Live; reduce: boolean; hologram: React.RefObject<Holo | null>
 }
 
 // The whole story, one frame at a time. Kept outside the component: it mutates three.js objects every frame.
-function stepStory({ world, nodeRefs, labelRefs, gateRef, agentRef, gateLabel, agentLabel, g, st, reduce }: Ctx, state: RootState, delta: number) {
+function stepStory({ world, nodeRefs, labelRefs, gateRef, agentRef, gateLabel, agentLabel, g, st, reduce, hologram }: Ctx, state: RootState, delta: number) {
   const camera = state.camera
     const w = world.current, gate = gateRef.current, agent = agentRef.current
     if (!w || !gate || !agent) return
@@ -130,11 +129,8 @@ function stepStory({ world, nodeRefs, labelRefs, gateRef, agentRef, gateLabel, a
     const story = (st.story = reduce ? 99 : t - st.start)
     heroStore.setPhase(phaseAt(story))
 
-    const ring = (pos: THREE.Vector3, color: THREE.Color, sz = 1) => {
-      const mat = hot(color); mat.side = THREE.DoubleSide
-      const m = new THREE.Mesh(g.ringGeo, mat); m.position.copy(pos); w.add(m)
-      st.rings.push({ m, mat, t: 0, size: sz })
-    }
+    // feedback: the node's own particles flare outward in the colour of what just happened
+    const flare = (ni: number, color: THREE.Color) => { g.nodes[ni].pulse = 1; g.nodes[ni].pulseColor.copy(color) }
     const spawnEvent = (link: number, forward: boolean, ack: boolean) => {
       const m = new THREE.Mesh(ack ? g.ackGeo : g.evGeo, ack ? g.ackMat : g.evMat); w.add(m)
       st.travellers.push({ m, link, forward, ack, t: 0, dur: ack ? 1.1 : 1.6 })
@@ -149,6 +145,8 @@ function stepStory({ world, nodeRefs, labelRefs, gateRef, agentRef, gateLabel, a
     w.rotation.x = 0.12 + st.pointer.y * 0.18 + st.scroll * 0.35
     camera.position.set(0, 2.6 - st.scroll * 1.5, wide ? 14 : 17)
     camera.lookAt(w.position.x * 0.55, 0, 0)
+    // materialise on load, dematerialise as the hero scrolls away
+    hologram.current?.update(t, span(story, 0.2, 1.6) * (1 - span(st.scroll, 0.1, 0.7)), state.size.height, state.viewport.dpr)
 
     // plan: grid, wireframes and contracts draw in
     ;(g.grid.material as THREE.Material).opacity = span(story, PHASE.plan, 1.2) * 0.9
@@ -171,6 +169,7 @@ function stepStory({ world, nodeRefs, labelRefs, gateRef, agentRef, gateLabel, a
       box.scale.setScalar(Math.max(0.001, back(b)))
       u.pulse = Math.max(0, u.pulse - dt * 2.2)
       core.scale.setScalar(Math.max(0.001, b) * (1 + u.pulse * 0.35))
+      box.userData.pulse = u.pulse; box.userData.pulseColor = u.pulseColor
       u.coreMat.emissiveIntensity = 0.7 + u.pulse * 5
       core.rotation.x += dt * 0.6; core.rotation.y += dt * 0.9
       const lbl = labelRefs.current[i]
@@ -218,11 +217,9 @@ function stepStory({ world, nodeRefs, labelRefs, gateRef, agentRef, gateLabel, a
       tr.m.position.copy(tmp); tr.m.lookAt(tmp2); tr.m.rotateX(Math.PI / 2)
       if (tr.t >= 1) {
         const ni = tr.forward ? LINKS[tr.link][1] : LINKS[tr.link][0]
-        g.nodes[ni].pulse = 1
         w.remove(tr.m); st.travellers.splice(i, 1)
-        const at = nodeRefs.current[ni]!.position
-        if (!tr.ack) { ring(at, GREEN.clone().multiplyScalar(2)); spawnEvent(tr.link, !tr.forward, true) }
-        else { ring(at, WHITE); heroStore.bump('ok') }
+        if (!tr.ack) { flare(ni, GREEN); spawnEvent(tr.link, !tr.forward, true) }
+        else { flare(ni, WHITE); heroStore.bump('ok') }
       }
     }
 
@@ -234,6 +231,7 @@ function stepStory({ world, nodeRefs, labelRefs, gateRef, agentRef, gateLabel, a
     gate.scale.setScalar(Math.max(0.001, agentK) * (1 + st.gateFlash * 0.25))
     gate.quaternion.copy(camera.quaternion)
     st.gateFlash = Math.max(0, st.gateFlash - dt * 2.5)
+    gate.userData.pulse = st.gateFlash; gate.userData.pulseColor = HOT_GREEN
     g.gateMat.color.copy(AI).multiplyScalar(0.5).lerp(HOT_GREEN, st.gateFlash)
     if (story >= PHASE.verify + 0.3) {
       if (!st.hop) {
@@ -246,9 +244,9 @@ function stepStory({ world, nodeRefs, labelRefs, gateRef, agentRef, gateLabel, a
       hop.t += dt / 1.5
       const k = THREE.MathUtils.smootherstep(Math.min(hop.t, 1), 0, 1)
       hop.curve.getPointAt(clamp01(k), agent.position)
-      if (!hop.passed && k > 0.5) { hop.passed = true; st.gateFlash = 1; ring(GATE, HOT_GREEN, 0.5) }
+      if (!hop.passed && k > 0.5) { hop.passed = true; st.gateFlash = 1 }
       if (hop.t >= 1) {
-        st.agentAt = hop.next; g.nodes[hop.next].pulse = 1; ring(nodeRefs.current[hop.next]!.position, AI)
+        st.agentAt = hop.next; flare(hop.next, AI)
         const mine = g.links.map((l, i) => ({ l, i })).filter(({ l }) => l.a === hop.next || l.b === hop.next)
         const pick = mine[(Math.random() * mine.length) | 0]
         spawnEvent(pick.i, pick.l.a === hop.next, false)
@@ -269,16 +267,10 @@ function stepStory({ world, nodeRefs, labelRefs, gateRef, agentRef, gateLabel, a
       b.v.multiplyScalar(0.94)
       b.m.position.addScaledVector(b.v, dt); b.m.rotation.x += dt * 8; b.m.rotation.y += dt * 6
       if (b.age > 0.35 && Math.sqrt(d) < 0.55) {
-        w.remove(b.m); st.bugs.splice(i, 1); g.nodes[near].pulse = 1; ring(np, HOT_GREEN, 0.8); heroStore.bump('bug')
+        w.remove(b.m); st.bugs.splice(i, 1); flare(near, HOT_GREEN); heroStore.bump('bug')
       }
     }
 
-    for (let i = st.rings.length - 1; i >= 0; i--) {
-      const r = st.rings[i]; r.t += dt * 1.6
-      r.m.scale.setScalar(r.size * (1 + r.t * 0.45)); r.mat.opacity = Math.max(0, 1 - r.t) * 0.6
-      r.m.quaternion.copy(camera.quaternion)
-      if (r.t >= 1) { w.remove(r.m); r.mat.dispose(); st.rings.splice(i, 1) }
-    }
 }
 
 function StorySystem({ reduce }: { reduce: boolean }) {
@@ -289,13 +281,14 @@ function StorySystem({ reduce }: { reduce: boolean }) {
   const agentRef = useRef<THREE.Mesh>(null)
   const gateLabel = useRef<HTMLDivElement>(null)
   const agentLabel = useRef<HTMLDivElement>(null)
+  const hologram = useRef<Holo | null>(null)
   const { camera, gl, size, clock } = useThree()
 
   const g = useMemo(() => buildSystem(), [])
 
   // live state (mutated every frame, never triggers renders)
   const s = useRef<Live>({
-    start: 0, spawn: 0, travellers: [] as Traveller[], rings: [] as Ring[], bugs: [] as Bug[],
+    start: 0, spawn: 0, travellers: [] as Traveller[], bugs: [] as Bug[],
     hop: null as null | { curve: THREE.CatmullRomCurve3; t: number; passed: boolean; next: number },
     agentAt: 0, gateFlash: 0, lastBug: 0, story: 0, pointer: new THREE.Vector2(), target: new THREE.Vector2(), scroll: 0,
   })
@@ -305,8 +298,8 @@ function StorySystem({ reduce }: { reduce: boolean }) {
     const reset = () => {
       const w = world.current
       st.start = clock.elapsedTime
-      ;[...st.travellers.map((x) => x.m), ...st.bugs.map((x) => x.m), ...st.rings.map((x) => x.m)].forEach((m) => w?.remove(m))
-      st.travellers = []; st.bugs = []; st.rings = []; st.hop = null; st.agentAt = 0
+      ;[...st.travellers.map((x) => x.m), ...st.bugs.map((x) => x.m)].forEach((m) => w?.remove(m))
+      st.travellers = []; st.bugs = []; st.hop = null; st.agentAt = 0
       g.cur.forEach((c, i) => c.copy(g.chaos[i]))
       ;(g.trailGeo.attributes.position.array as Float32Array).fill(0)
     }
@@ -319,6 +312,14 @@ function StorySystem({ reduce }: { reduce: boolean }) {
     addEventListener('scroll', onScroll, { passive: true })
     return () => { unsub(); removeEventListener('pointermove', onMove); removeEventListener('scroll', onScroll) }
   }, [g, clock, size.height])
+
+  // everything in the world renders as hologram particles; the contract tubes keep their draw-in
+  useEffect(() => {
+    if (!world.current) return
+    const h = holo(world.current, { density: 140, size: 24, glow: 1, tintK: 0.6, skip: (m) => m.geometry.type === 'TubeGeometry' })
+    hologram.current = h
+    return () => { h.dispose(); hologram.current = null }
+  }, [])
 
   // throwing bugs at the system
   useEffect(() => {
@@ -342,7 +343,7 @@ function StorySystem({ reduce }: { reduce: boolean }) {
   }, [gl, camera, g])
 
 
-  useFrame((state, delta) => stepStory({ world, nodeRefs, labelRefs, gateRef, agentRef, gateLabel, agentLabel, g, st: s.current, reduce }, state, delta))
+  useFrame((state, delta) => stepStory({ world, nodeRefs, labelRefs, gateRef, agentRef, gateLabel, agentLabel, g, st: s.current, reduce, hologram }, state, delta))
 
   return (
     <>

@@ -1,6 +1,8 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Bricolage_Grotesque, IBM_Plex_Sans, JetBrains_Mono } from 'next/font/google'
+import { HeroStage } from '@/components/home/HeroStage'
+import { HeroStory } from '@/components/home/HeroStory'
 import { HomeEffects } from '@/components/home/HomeEffects'
 import { EMAIL, LOG_NOW, LOG_THEN, PAIRS, PRINCIPLES, SERVICES, SHIFT, TICKER_EVENTS, WORK } from '@/components/home/content'
 import './home.css'
@@ -21,7 +23,7 @@ export default function Home() {
   return (
     <div className={`home ${display.variable} ${body.variable} ${mono.variable}`}>
       <header className="hero">
-        {/* 3D story scene mounts here (step 3) */}
+        <HeroStage />
         <div className="hero-scrim" />
         <div className="hero-inner gutter">
           <div className="wrap hero-col">
@@ -50,6 +52,7 @@ export default function Home() {
                 <a className="btn primary magnetic" href={mailto}>Email me about a project</a>
                 <a className="btn" href="#work">See the work</a>
               </div>
+              <HeroStory />
             </div>
           </div>
         </div>

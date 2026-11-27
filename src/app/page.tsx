@@ -1,9 +1,11 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Bricolage_Grotesque, IBM_Plex_Sans, JetBrains_Mono } from 'next/font/google'
+import { FixesSection } from '@/components/home/FixesSection'
 import { HeroStage } from '@/components/home/HeroStage'
 import { HeroStory } from '@/components/home/HeroStory'
 import { HomeEffects } from '@/components/home/HomeEffects'
+import { SmoothScroll } from '@/components/home/SmoothScroll'
 import { EMAIL, LOG_NOW, LOG_THEN, PAIRS, PRINCIPLES, SERVICES, SHIFT, TICKER_EVENTS, WORK } from '@/components/home/content'
 import './home.css'
 
@@ -64,7 +66,7 @@ export default function Home() {
         </div>
       </div>
 
-      {/* "What I fix" scroll section mounts here (step 4) */}
+      <FixesSection />
 
       <main className="gutter">
         <div className="wrap">
@@ -199,6 +201,7 @@ export default function Home() {
         <form id="mini-term-form"><span>$</span><input id="mini-term-in" autoComplete="off" spellCheck={false} aria-label="Command" /></form>
       </div>
       <HomeEffects />
+      <SmoothScroll />
     </div>
   )
 }

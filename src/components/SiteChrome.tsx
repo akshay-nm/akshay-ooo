@@ -5,7 +5,7 @@ import { Navigation } from './Navigation'
 
 export function SiteChrome({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
-  if (pathname === '/' || pathname === '/terminal') {
+  if (pathname === '/' || pathname === '/terminal' || pathname.startsWith('/lab')) {
     return <>{children}</>
   }
   return (

@@ -43,3 +43,5 @@ next-env.d.ts
 experiments/hologram/*.jpg
 experiments/hologram/*.png
 experiments/hologram/head-photos/
+# my face as data: stays local
+public/lab-private/

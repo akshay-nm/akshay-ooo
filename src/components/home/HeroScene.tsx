@@ -316,7 +316,7 @@ function StorySystem({ reduce }: { reduce: boolean }) {
   // everything in the world renders as hologram particles; the contract tubes keep their draw-in
   useEffect(() => {
     if (!world.current) return
-    const h = holo(world.current, { density: 140, size: 24, glow: 1, tintK: 0.6, skip: (m) => m.geometry.type === 'TubeGeometry' })
+    const h = holo(world.current, { density: 180, size: 22, glow: 1, sand: 1, tintK: 0.6, skip: (m) => m.geometry.type === 'TubeGeometry' })
     hologram.current = h
     return () => { h.dispose(); hologram.current = null }
   }, [])

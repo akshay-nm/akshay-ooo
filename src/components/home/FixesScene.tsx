@@ -230,9 +230,9 @@ function Stage({ progress, reduce }: { progress: React.RefObject<FixProgress>; r
   // the illustrations render as hologram particles; the incident screen stays solid so it reads
   useEffect(() => {
     if (!world.current) return
-    const vignettes = g.vignettes.map((v) => holo(v.grp, { density: 7000, size: 15 }))
+    const vignettes = g.vignettes.map((v) => holo(v.grp, { density: 7000, size: 15, sand: 0.35 }))
     const main = holo(world.current, {
-      density: 1000, size: 13, tintK: 0.55,
+      density: 1000, size: 13, sand: 1, tintK: 0.55,
       skip: (m) => { const mat = m.material as THREE.MeshPhysicalMaterial; return !!mat.map || mat.transmission > 0 },
     })
     hologram.current = { main, vignettes }

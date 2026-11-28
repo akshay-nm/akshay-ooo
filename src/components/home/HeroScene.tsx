@@ -9,6 +9,7 @@ import { ToneMappingMode } from 'postprocessing'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { heroStore, PHASE, phaseAt } from './heroStore'
+import { deck } from './deck'
 import { holo, type Holo } from './hologram'
 
 const BG = '#07090F'
@@ -90,7 +91,6 @@ function buildSystem() {
     tubeMat: new THREE.MeshBasicMaterial({ color: 0x2a3a52 }),
     evGeo: new THREE.CapsuleGeometry(0.055, 0.22, 8, 16), evMat: hot(HOT_GREEN),
     ackGeo: new THREE.SphereGeometry(0.05, 20, 20), ackMat: hot(WHITE),
-    bugGeo: new THREE.TetrahedronGeometry(0.07), bugMat: hot(RED),
     gateMat: hot(AI.clone().multiplyScalar(0.5)),
     // <line> in JSX means the SVG element, so the trail is a plain three.js object
     trail: new THREE.Line(trailGeo, new THREE.LineBasicMaterial({ color: AI.clone().multiplyScalar(0.6), toneMapped: false, transparent: true, opacity: 0.7 })),
@@ -100,7 +100,6 @@ function buildSystem() {
 type System = ReturnType<typeof buildSystem>
 
 type Traveller = { m: THREE.Mesh; link: number; forward: boolean; ack: boolean; t: number; dur: number }
-type Bug = { m: THREE.Mesh; v: THREE.Vector3; age: number }
 
 // scratch objects reused every frame
 const tmp = new THREE.Vector3()
@@ -109,9 +108,9 @@ const dummy = new THREE.Object3D()
 const col = new THREE.Color()
 
 type Live = {
-  start: number; spawn: number; travellers: Traveller[]; bugs: Bug[]
-  hop: null | { curve: THREE.CatmullRomCurve3; t: number; passed: boolean; next: number }
-  agentAt: number; gateFlash: number; lastBug: number; story: number; pointer: THREE.Vector2; target: THREE.Vector2; scroll: number
+  start: number; spawn: number; travellers: Traveller[]
+  hop: null | { curve: THREE.CatmullRomCurve3; t: number; passed: boolean; next: number; dur: number }
+  agentAt: number; gateFlash: number; story: number; pointer: THREE.Vector2; target: THREE.Vector2; away: number
 }
 type Ctx = {
   world: React.RefObject<THREE.Group | null>; nodeRefs: React.RefObject<Array<THREE.Group | null>>; labelRefs: React.RefObject<Array<HTMLDivElement | null>>
@@ -137,16 +136,20 @@ function stepStory({ world, nodeRefs, labelRefs, gateRef, agentRef, gateLabel, a
       if (!ack) heroStore.bump('ev')
     }
 
+    // leaving the hero (a section change, never scroll position) plays the scatter and tilt on a timer; coming back reverses it
+    st.away = reduce ? (deck.get() !== 0 ? 1 : 0) : THREE.MathUtils.clamp(st.away + (deck.get() !== 0 ? 1 : -1) * dt / 0.9, 0, 1)
+    const away = ease(st.away)
+
     // framing: scene sits right on wide screens, centred on phones
     const wide = state.size.width > 820
     st.pointer.lerp(st.target, 0.05)
     w.position.x = wide ? Math.min(4.4, (state.size.width / state.size.height) * 2.6) : 0
     w.rotation.y = -0.35 + Math.sin(t * 0.15) * 0.12 + st.pointer.x * 0.5
-    w.rotation.x = 0.12 + st.pointer.y * 0.18 + st.scroll * 0.35
-    camera.position.set(0, 2.6 - st.scroll * 1.5, wide ? 14 : 17)
+    w.rotation.x = 0.12 + st.pointer.y * 0.18 + away * 0.35
+    camera.position.set(0, 2.6 - away * 1.5, wide ? 14 : 17)
     camera.lookAt(w.position.x * 0.55, 0, 0)
-    // materialise on load, dematerialise as the hero scrolls away
-    hologram.current?.update(t, span(story, 0.2, 1.6) * (1 - span(st.scroll, 0.1, 0.7)), state.size.height, state.viewport.dpr)
+    // materialise on load, dematerialise when you leave the hero
+    hologram.current?.update(t, span(story, 0.2, 1.6) * (1 - away), state.size.height, state.viewport.dpr)
 
     // plan: grid, wireframes and contracts draw in
     ;(g.grid.material as THREE.Material).opacity = span(story, PHASE.plan, 1.2) * 0.9
@@ -238,13 +241,18 @@ function stepStory({ world, nodeRefs, labelRefs, gateRef, agentRef, gateLabel, a
         let next: number
         do { next = (Math.random() * CONTEXTS.length) | 0 } while (next === st.agentAt)
         const to = nodeRefs.current[next]!.position.clone()
-        st.hop = { curve: new THREE.CatmullRomCurve3([agent.position.clone(), GATE.clone().setZ(GATE.z - 0.05), GATE.clone().setZ(GATE.z + 0.05), to]), t: 0, passed: false, next }
+        // line up with the ring, pass straight through its centre, and leave out the other side: a smooth curve,
+        // no kink at the gate. The ring faces the camera; enter from whichever side faces where the agent is coming from.
+        const n = tmp2.set(0, 0, 1).applyQuaternion(gate.quaternion)
+        if (n.dot(tmp.copy(to).sub(agent.position)) < 0) n.negate()
+        const curve = new THREE.CatmullRomCurve3([agent.position.clone(), GATE.clone().addScaledVector(n, -0.7), GATE.clone(), GATE.clone().addScaledVector(n, 0.7), to], false, 'centripetal')
+        st.hop = { curve, t: 0, passed: false, next, dur: THREE.MathUtils.clamp(curve.getLength() / 2.6, 1.2, 2.4) }   // same pace for long and short hops
       }
       const hop = st.hop
-      hop.t += dt / 1.5
+      hop.t += dt / hop.dur
       const k = THREE.MathUtils.smootherstep(Math.min(hop.t, 1), 0, 1)
       hop.curve.getPointAt(clamp01(k), agent.position)
-      if (!hop.passed && k > 0.5) { hop.passed = true; st.gateFlash = 1 }
+      if (!hop.passed && agent.position.distanceTo(GATE) < 0.15) { hop.passed = true; st.gateFlash = 1 }   // flash as it goes through
       if (hop.t >= 1) {
         st.agentAt = hop.next; flare(hop.next, AI)
         const mine = g.links.map((l, i) => ({ l, i })).filter(({ l }) => l.a === hop.next || l.b === hop.next)
@@ -257,20 +265,6 @@ function stepStory({ world, nodeRefs, labelRefs, gateRef, agentRef, gateLabel, a
       g.trailGeo.attributes.position.needsUpdate = true
     } else if (!st.hop) agent.position.set(...CONTEXTS[0].p)
 
-    // bugs: drift, get pulled into the nearest boundary, get caught
-    for (let i = st.bugs.length - 1; i >= 0; i--) {
-      const b = st.bugs[i]; b.age += dt
-      let near = 0, d = Infinity
-      nodeRefs.current.forEach((n, ni) => { if (!n) return; const dd = n.position.distanceToSquared(b.m.position); if (dd < d) { d = dd; near = ni } })
-      const np = nodeRefs.current[near]!.position
-      if (b.age > 0.35) b.v.addScaledVector(tmp.copy(np).sub(b.m.position), dt * 9)
-      b.v.multiplyScalar(0.94)
-      b.m.position.addScaledVector(b.v, dt); b.m.rotation.x += dt * 8; b.m.rotation.y += dt * 6
-      if (b.age > 0.35 && Math.sqrt(d) < 0.55) {
-        w.remove(b.m); st.bugs.splice(i, 1); flare(near, HOT_GREEN); heroStore.bump('bug')
-      }
-    }
-
 }
 
 function StorySystem({ reduce }: { reduce: boolean }) {
@@ -282,15 +276,15 @@ function StorySystem({ reduce }: { reduce: boolean }) {
   const gateLabel = useRef<HTMLDivElement>(null)
   const agentLabel = useRef<HTMLDivElement>(null)
   const hologram = useRef<Holo | null>(null)
-  const { camera, gl, size, clock } = useThree()
+  const { clock } = useThree()
 
   const g = useMemo(() => buildSystem(), [])
 
   // live state (mutated every frame, never triggers renders)
   const s = useRef<Live>({
-    start: 0, spawn: 0, travellers: [] as Traveller[], bugs: [] as Bug[],
-    hop: null as null | { curve: THREE.CatmullRomCurve3; t: number; passed: boolean; next: number },
-    agentAt: 0, gateFlash: 0, lastBug: 0, story: 0, pointer: new THREE.Vector2(), target: new THREE.Vector2(), scroll: 0,
+    start: 0, spawn: 0, travellers: [] as Traveller[],
+    hop: null as null | { curve: THREE.CatmullRomCurve3; t: number; passed: boolean; next: number; dur: number },
+    agentAt: 0, gateFlash: 0, story: 0, pointer: new THREE.Vector2(), target: new THREE.Vector2(), away: 0,
   })
 
   useEffect(() => {
@@ -298,8 +292,8 @@ function StorySystem({ reduce }: { reduce: boolean }) {
     const reset = () => {
       const w = world.current
       st.start = clock.elapsedTime
-      ;[...st.travellers.map((x) => x.m), ...st.bugs.map((x) => x.m)].forEach((m) => w?.remove(m))
-      st.travellers = []; st.bugs = []; st.hop = null; st.agentAt = 0
+      ;st.travellers.forEach((x) => w?.remove(x.m))
+      st.travellers = []; st.hop = null; st.agentAt = 0
       g.cur.forEach((c, i) => c.copy(g.chaos[i]))
       ;(g.trailGeo.attributes.position.array as Float32Array).fill(0)
     }
@@ -307,40 +301,18 @@ function StorySystem({ reduce }: { reduce: boolean }) {
     let seen = heroStore.getReplays()
     const unsub = heroStore.subscribe(() => { if (heroStore.getReplays() !== seen) { seen = heroStore.getReplays(); reset() } })
     const onMove = (e: PointerEvent) => st.target.set(e.clientX / innerWidth - 0.5, e.clientY / innerHeight - 0.5)
-    const onScroll = () => { st.scroll = Math.min(1, scrollY / Math.max(1, size.height)) }
     addEventListener('pointermove', onMove)
-    addEventListener('scroll', onScroll, { passive: true })
-    return () => { unsub(); removeEventListener('pointermove', onMove); removeEventListener('scroll', onScroll) }
-  }, [g, clock, size.height])
+    return () => { unsub(); removeEventListener('pointermove', onMove) }
+  }, [g, clock])
 
   // everything in the world renders as hologram particles; the contract tubes keep their draw-in
   useEffect(() => {
     if (!world.current) return
-    const h = holo(world.current, { density: 180, size: 22, glow: 1, sand: 1, tintK: 0.6, skip: (m) => m.geometry.type === 'TubeGeometry' })
+    const h = holo(world.current, { density: 140, size: 24, glow: 1, tintK: 0.6, skip: (m) => m.geometry.type === 'TubeGeometry' })
     hologram.current = h
     return () => { h.dispose(); hologram.current = null }
   }, [])
 
-  // throwing bugs at the system
-  useEffect(() => {
-    const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(), hit = new THREE.Vector3()
-    const onMove = (e: PointerEvent) => {
-      const st = s.current, w = world.current
-      if (!w || st.story < PHASE.verify || st.bugs.length > 40 || performance.now() - st.lastBug < 55) return
-      st.lastBug = performance.now()
-      const r = gl.domElement.getBoundingClientRect()
-      ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1)
-      ray.setFromCamera(ndc, camera)
-      plane.setFromNormalAndCoplanarPoint(camera.getWorldDirection(new THREE.Vector3()).negate(), w.getWorldPosition(new THREE.Vector3()))
-      if (!ray.ray.intersectPlane(plane, hit)) return
-      const m = new THREE.Mesh(g.bugGeo, g.bugMat)
-      m.position.copy(w.worldToLocal(hit.clone()))
-      w.add(m)
-      st.bugs.push({ m, v: new THREE.Vector3((Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2), age: 0 })
-    }
-    gl.domElement.addEventListener('pointermove', onMove)
-    return () => gl.domElement.removeEventListener('pointermove', onMove)
-  }, [gl, camera, g])
 
 
   useFrame((state, delta) => stepStory({ world, nodeRefs, labelRefs, gateRef, agentRef, gateLabel, agentLabel, g, st: s.current, reduce, hologram }, state, delta))

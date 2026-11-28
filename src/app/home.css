@@ -33,7 +33,7 @@
 .home .hero { position: relative; min-height: min(860px, 100svh); overflow: hidden; border-bottom: 1px solid var(--line);
   background: radial-gradient(60% 70% at 70% 45%, #0f2a20 0%, transparent 60%), var(--bg); }
 .home .hero-scene { position: absolute; inset: 0; }
-.home .hero-scene canvas { cursor: crosshair; touch-action: pan-y; }
+.home .hero-scene canvas { touch-action: pan-y; }
 .home .label3d { font: 500 11px/1 var(--mono); letter-spacing: .08em; color: var(--fg); background: rgba(7,9,15,.6); border: 1px solid var(--line); padding: 5px 8px; border-radius: 3px; backdrop-filter: blur(6px); white-space: nowrap; pointer-events: none; user-select: none; }
 .home .label3d b { color: var(--verified); font-weight: 500; }
 .home .label3d.ai b { color: #8ccaff; }
@@ -92,7 +92,10 @@
 @keyframes home-marquee { to { transform: translateX(-50%); } }
 
 /* ---------- what I fix (pinned, scroll-driven) ---------- */
-.home .fixes { position: relative; height: 560vh; border-bottom: 1px solid var(--line); }
+.home .fixes { position: relative; height: 100vh; height: 100svh; border-bottom: 1px solid var(--line); }
+.home .fix-swap { animation: fix-swap .6s cubic-bezier(.2,.7,.1,1) both; }
+@keyframes fix-swap { from { opacity: 0; transform: translateY(10px); } }
+@media (prefers-reduced-motion: reduce) { .home .fix-swap { animation: none; } }
 .home .fixes-sticky { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; background: radial-gradient(50% 60% at 65% 55%, #10202a 0%, transparent 70%), var(--bg); }
 .home .fixes-stage { position: absolute; inset: 0; }
 .home .fixes-copy { position: relative; z-index: 2; height: 100%; display: flex; align-items: center; pointer-events: none; }

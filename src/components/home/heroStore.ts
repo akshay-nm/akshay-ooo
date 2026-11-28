@@ -2,12 +2,12 @@
 // Phase changes are rare (React re-renders); counters change often (written straight to the DOM).
 
 type Listener = () => void
-type Counter = 'ev' | 'ok' | 'bug'
+type Counter = 'ev' | 'ok'
 
 let phase = 0
 let replays = 0
 const listeners = new Set<Listener>()
-const counts: Record<Counter, number> = { ev: 0, ok: 0, bug: 0 }
+const counts: Record<Counter, number> = { ev: 0, ok: 0 }
 const counterEls: Partial<Record<Counter, HTMLElement | null>> = {}
 
 const emit = () => listeners.forEach((l) => l())

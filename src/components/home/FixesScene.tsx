@@ -161,7 +161,8 @@ function buildFixes() {
 }
 type Fixes = ReturnType<typeof buildFixes>
 
-type Live = { shownIdx: number; shownStage: number; swap: number }
+// on: the section's presence; shown: each issue's illustration's presence (old and new crossfade)
+type Live = { shownIdx: number; shownStage: number; on: number; shown: number[] }
 type Ctx = {
   g: Fixes; st: Live; progress: React.RefObject<FixProgress>; reduce: boolean
   world: React.RefObject<THREE.Group | null>
@@ -173,10 +174,9 @@ function stepFixes({ g, st, progress, reduce, world, hologram }: Ctx, state: Roo
   const w = world.current
   if (!w) return
   const dt = Math.min(delta, 0.05), t = state.clock.elapsedTime
-  const { idx, f } = progress.current
+  const { idx, f, active } = progress.current
   const stage = stageOf(f)
   if (idx !== st.shownIdx || stage !== st.shownStage) g.screen.draw(idx, stage)
-  if (idx !== st.shownIdx) { st.swap = 0; g.vignettes.forEach((v, i) => { v.grp.visible = i === idx }) }
   st.shownIdx = idx; st.shownStage = stage
   const k = ease((f - 0.45) / 0.3) // how fixed the current issue is
 
@@ -195,22 +195,25 @@ function stepFixes({ g, st, progress, reduce, world, hologram }: Ctx, state: Roo
     state.camera.lookAt(0.35, -0.2, 0)
   }
 
-  // materialise as the section scrolls in, dematerialise as it leaves; each issue's vignette does the same
+  // on a timer, never on scroll position: the section materialises when it becomes current and dematerialises when it
+  // stops being current; the current issue's illustration assembles while the previous one scatters
+  const toward = (v: number, goal: number, seconds: number) => (reduce ? goal : v + Math.sign(goal - v) * Math.min(Math.abs(goal - v), dt / seconds))
+  st.on = toward(st.on, active ? 1 : 0, 1.1)
+  g.vignettes.forEach((v, i) => {
+    st.shown[i] = toward(st.shown[i], i === idx ? 1 : 0, 0.8)
+    v.grp.visible = st.shown[i] > 0.002
+    if (v.grp.visible) {
+      v.update(t, i === idx ? k : 0, i === idx ? f : 0)
+      v.grp.scale.setScalar(V_SCALE)
+      v.grp.position.y = V.y + Math.sin(t * 1.4) * 0.05
+    }
+  })
   const h = hologram.current
   if (h) {
-    const top = state.gl.domElement.getBoundingClientRect().top / innerHeight
-    const on = ease((1 - top) / 0.8) * (1 - ease(-top / 0.7))
     const H = state.size.height, pr = state.viewport.dpr
-    h.main.update(t, on, H, pr)
-    const vk = reduce ? 1 : ease(f / 0.12) * (idx === ISSUES.length - 1 ? 1 : ease((1 - f) / 0.12))
-    h.vignettes[idx].update(t, on * vk, H, pr)
+    h.main.update(t, ease(st.on), H, pr)
+    h.vignettes.forEach((hv, i) => { if (st.shown[i] > 0.002) hv.update(t, ease(st.on) * ease(st.shown[i]), H, pr) })
   }
-
-  st.swap = Math.min(1, st.swap + dt * 3)
-  const v = g.vignettes[idx]
-  v.update(t, k, f)
-  v.grp.scale.setScalar(V_SCALE * Math.max(0.001, ease(st.swap)))
-  v.grp.position.y = V.y + Math.sin(t * 1.4) * 0.05
   g.discMat.color.lerpColors(RED, GREEN, k)
 }
 
@@ -224,7 +227,7 @@ function Environment() {
 function Stage({ progress, reduce }: { progress: React.RefObject<FixProgress>; reduce: boolean }) {
   const g = useMemo(() => buildFixes(), [])
   const world = useRef<THREE.Group>(null)
-  const st = useRef<Live>({ shownIdx: -1, shownStage: -1, swap: 1 })
+  const st = useRef<Live>({ shownIdx: -1, shownStage: -1, on: 0, shown: ISSUES.map(() => 0) })
   const hologram = useRef<{ main: Holo; vignettes: Holo[] } | null>(null)
 
   // the illustrations render as hologram particles; the incident screen stays solid so it reads

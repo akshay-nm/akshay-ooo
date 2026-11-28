@@ -6,6 +6,7 @@ import { HeroStage } from '@/components/home/HeroStage'
 import { HeroStory } from '@/components/home/HeroStory'
 import { HomeEffects } from '@/components/home/HomeEffects'
 import { SmoothScroll } from '@/components/home/SmoothScroll'
+import { SectionDeck } from '@/components/home/SectionDeck'
 import { EMAIL, LOG_NOW, LOG_THEN, PAIRS, PRINCIPLES, SERVICES, SHIFT, TICKER_EVENTS, WORK } from '@/components/home/content'
 import './home.css'
 
@@ -202,6 +203,7 @@ export default function Home() {
       </div>
       <HomeEffects />
       <SmoothScroll />
+      <SectionDeck />
     </div>
   )
 }

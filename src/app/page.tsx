@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { Bricolage_Grotesque, IBM_Plex_Sans, JetBrains_Mono } from 'next/font/google'
+import { fontVars } from './fonts'
 import { FixesSection } from '@/components/home/FixesSection'
 import { HeroStage } from '@/components/home/HeroStage'
 import { HeroStory } from '@/components/home/HeroStory'
@@ -10,9 +10,6 @@ import { SectionDeck } from '@/components/home/SectionDeck'
 import { EMAIL, LOG_NOW, LOG_THEN, PAIRS, PRINCIPLES, SERVICES, SHIFT, TICKER_EVENTS, WORK } from '@/components/home/content'
 import './home.css'
 
-const display = Bricolage_Grotesque({ subsets: ['latin'], axes: ['opsz', 'wdth'], variable: '--font-display' })
-const body = IBM_Plex_Sans({ subsets: ['latin'], weight: ['400', '500', '600'], variable: '--font-body' })
-const mono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-code' })
 
 export const metadata: Metadata = {
   title: 'Akshay Kumar · Full-stack engineer',
@@ -24,7 +21,7 @@ const mailto = `mailto:${EMAIL}?subject=Project%20enquiry`
 
 export default function Home() {
   return (
-    <div className={`home ${display.variable} ${body.variable} ${mono.variable}`}>
+    <div className={`home ${fontVars}`}>
       <header className="hero">
         <HeroStage />
         <div className="hero-scrim" />
@@ -168,7 +165,7 @@ export default function Home() {
             </div>
             <div className="logs">
               {WORK.map((w) => (
-                <Link className="glass log tilt" href={`/work/${w.slug}`} key={w.slug}><div className="scroll">
+                <Link className="glass log tilt" href={`/case-studies/${w.slug}`} key={w.slug}><div className="scroll">
                   <h3>{w.name}</h3>
                   <p className="meta">{w.meta}</p>
                   <ol>{w.events.map(([t, e]) => <li key={e}><span className="t">{t}</span><span className="e">{e}</span></li>)}</ol>

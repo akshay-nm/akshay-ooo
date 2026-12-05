@@ -1,0 +1,93 @@
+/* Case studies: the home page's design (tokens and components from home.css), laid out for reading. */
+.home.case { --read: 720px; }
+.home.case main { padding-top: 24px; }
+.home.case .case-body { max-width: var(--read); }
+.home.case h2 { font-size: clamp(26px, 3.4vw, 36px); line-height: 1.1; letter-spacing: -.02em; font-weight: 700; margin-top: 10px; }
+.home.case p { max-width: none; }
+
+/* header */
+.home .case-top { position: sticky; top: 0; z-index: 40; padding-block: 16px; background: rgba(7, 9, 15, .82); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+.home .case-top nav { align-items: center; }
+.home .btn.small { padding: 10px 16px; font-size: 14px; }
+.home .case-top .btn.primary { color: #04140C; box-shadow: none; }
+
+/* title block */
+.home .case-head { padding-top: 56px; }
+.home .case-head h1 { margin-top: 12px; font-size: clamp(44px, 7vw, 84px); line-height: .95; letter-spacing: -.035em; font-weight: 800; font-variation-settings: "wdth" 80; }
+.home .case-head h1 a:hover { color: var(--verified); }
+.home .case-head .lede { margin-top: 20px; font-size: 20px; line-height: 1.5; color: var(--fg); }
+.home .case-meta { margin-top: 28px; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px 24px; padding-top: 20px; border-top: 1px solid var(--line); }
+.home .case-meta dd { margin: 6px 0 0; color: var(--fg); }
+
+/* the short version */
+.home .case-short { padding-top: 56px; }
+.home .case-short .beats { margin-top: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+.home .case-short .beats > div { background: var(--bg); padding: 20px 22px; }
+.home .case-short .beats b { display: block; font: 500 11px/1.4 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+.home .case-short .beats .outcome b { color: var(--verified); }
+
+/* quote */
+.home .case-quote { margin: 56px 0 0; padding: 28px 28px 24px; border-left: 2px solid var(--verified); background: var(--panel); border-radius: 0 16px 16px 0; }
+.home .case-quote blockquote { margin: 0; font: 500 clamp(20px, 2.4vw, 26px)/1.4 var(--display); letter-spacing: -.01em; }
+.home .case-quote figcaption { margin-top: 14px; color: var(--muted); }
+.home .case-quote figcaption b { color: var(--fg); font-weight: 500; }
+
+/* highlights */
+.home .case-highlight { padding-top: 88px; }
+.home .case-highlight .pbm { margin-top: 16px; display: grid; gap: 12px; }
+.home .case-highlight .pbm b { color: var(--fg); font-weight: 600; }
+.home .case-highlight .pbm p { color: var(--muted); }
+.home.case .demo { margin-top: 24px; }
+
+/* also shipped */
+.home .case-also { padding-top: 88px; }
+.home .case-also ul { margin: 14px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.home .case-also li { border-bottom: 1px solid var(--line); }
+.home .case-also .row, .home .case-also summary { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; padding: 16px 0; }
+.home .case-also b { font-weight: 600; }
+.home .case-also span { color: var(--muted); flex: 1 1 260px; }
+.home .case-also summary { cursor: pointer; list-style: none; }
+.home .case-also summary::-webkit-details-marker { display: none; }
+.home .case-also summary i { font: 500 12px/1 var(--mono); font-style: normal; color: var(--verified); }
+.home .case-also details[open] summary i { opacity: .5; }
+.home .case-also details .demo { margin: 0 0 24px; }
+
+/* steps (for case studies told as a flow) */
+.home .case-steps { margin: 18px 0 0; padding: 0; list-style: none; counter-reset: step; display: grid; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+.home .case-steps li { counter-increment: step; background: var(--bg); padding: 20px 22px 20px 64px; position: relative; }
+.home .case-steps li::before { content: counter(step, decimal-leading-zero); position: absolute; left: 22px; top: 21px; font: 500 12px/1.6 var(--mono); color: var(--verified); }
+.home .case-steps b { display: block; margin-bottom: 4px; }
+.home .case-steps p { color: var(--muted); }
+
+/* ending */
+.home .case-next { margin-top: 96px; }
+.home .case-next a { display: flex; flex-direction: column; gap: 6px; padding: 24px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.home .case-next b { font: 700 clamp(24px, 3vw, 32px)/1.1 var(--display); letter-spacing: -.02em; }
+.home .case-next a:hover b { color: var(--verified); }
+.home .case-cta { margin-top: 56px; }
+.home .case-cta .actions { margin-top: 24px; }
+.home.case .foot { max-width: var(--read); padding-block: 40px 56px; color: var(--muted); font-size: 14px; }
+.home.case .foot a { color: var(--fg); }
+
+@media (max-width: 640px) {
+  .home .case-short .beats { grid-template-columns: 1fr; }
+  .home .case-top nav a:not(.btn) { display: none; }   /* phones: the wordmark and the one action */
+}
+
+/* The interactive demos were built for the old light pages. Remap their palette here (same names, dark values) so they
+   sit in this design without being rewritten: slate flips from light-on-white to dark panels with light text, orange
+   becomes the green accent, and the pale tints become dark tints. */
+.home.case .demo {
+  --color-white: #0F141D;
+  --color-slate-50: #0D1119; --color-slate-100: #131925; --color-slate-200: #1E2531; --color-slate-300: #2B3342;
+  --color-slate-400: #5C667A; --color-slate-500: #8B93A7; --color-slate-600: #A9B1C3; --color-slate-700: #C5CBD8;
+  --color-slate-800: #DDE2EC; --color-slate-900: #E8ECF4;
+  --color-orange-50: #0D2219; --color-orange-100: #10301F; --color-orange-200: #17432C; --color-orange-300: #2A7650;
+  --color-orange-400: #35C27C; --color-orange-500: #3EE08F; --color-orange-600: #5BE7A0; --color-orange-700: #86EFBA;
+  --color-green-50: #0D2219; --color-green-100: #10301F;
+  --color-emerald-50: #0D2219;
+  --color-amber-50: #2A2110; --color-amber-100: #3A2C12;
+  --color-blue-50: #0F1B2E; --color-blue-100: #142540;
+  --color-red-50: #2A1214; --color-red-100: #3A171A;
+  color: var(--fg);
+}

@@ -1,7 +1,7 @@
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
 
-@theme inline {
+@theme {
   /* Satoshi font */
   --font-sans: "Satoshi", system-ui, sans-serif;
 

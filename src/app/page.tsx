@@ -31,10 +31,7 @@ export default function Home() {
               <Link className="mark" href="/">akshay<span>.</span>ooo</Link>
               <nav aria-label="Main">
                 <a href="#work">Work</a>
-                <a href="#services">Services</a>
-                <a href="#proof">Method</a>
-                <Link href="/dev-log">Dev log</Link>
-                <a href="#contact">Contact</a>
+                <a className="btn primary small" href={mailto}>Work with me</a>
               </nav>
             </div>
             <div className="hero-copy">
@@ -189,7 +186,7 @@ export default function Home() {
             </div>
           </section>
           <footer className="foot">
-            Prefer a shell? Press <kbd>~</kbd> or <Link href="/terminal">open the terminal</Link>.
+            <Link href="/dev-log">Dev log</Link> · Prefer a shell? Press <kbd>~</kbd> or <Link href="/terminal">open the terminal</Link>.
           </footer>
         </div>
       </main>

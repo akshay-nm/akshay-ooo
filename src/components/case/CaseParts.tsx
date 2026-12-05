@@ -13,9 +13,6 @@ export function SiteHeader() {
         <Link className="mark" href="/">akshay<span>.</span>ooo</Link>
         <nav aria-label="Main">
           <Link href="/#work">Work</Link>
-          <Link href="/#services">Services</Link>
-          <Link href="/#proof">Method</Link>
-          <Link href="/dev-log">Dev log</Link>
           <a className="btn primary small" href={mailto}>Work with me</a>
         </nav>
       </div>

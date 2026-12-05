@@ -7,9 +7,6 @@
 
 /* header */
 .home .case-top { position: sticky; top: 0; z-index: 40; padding-block: 16px; background: rgba(7, 9, 15, .82); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
-.home .case-top nav { align-items: center; }
-.home .btn.small { padding: 10px 16px; font-size: 14px; }
-.home .case-top .btn.primary { color: #04140C; box-shadow: none; }
 
 /* title block */
 .home .case-head { padding-top: 56px; }
@@ -71,7 +68,6 @@
 
 @media (max-width: 640px) {
   .home .case-short .beats { grid-template-columns: 1fr; }
-  .home .case-top nav a:not(.btn) { display: none; }   /* phones: the wordmark and the one action */
 }
 
 /* The interactive demos were built for the old light pages. Remap their palette here (same names, dark values) so they

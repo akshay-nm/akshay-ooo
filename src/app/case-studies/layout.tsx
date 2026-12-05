@@ -15,7 +15,7 @@ export default function CaseStudiesLayout({ children }: { children: ReactNode })
       </main>
       <footer className="gutter">
         <div className="wrap foot">
-          <Link href="/">akshay.ooo</Link> · Prefer a shell? <Link href="/terminal">Open the terminal</Link>.
+          <Link href="/">akshay.ooo</Link> · <Link href="/dev-log">Dev log</Link> · Prefer a shell? <Link href="/terminal">Open the terminal</Link>.
         </div>
       </footer>
     </div>

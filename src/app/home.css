@@ -47,6 +47,10 @@
 .home .bar nav { display: flex; flex-wrap: wrap; gap: 4px 22px; font: 500 14px/1.4 var(--body); }
 .home .bar nav a { color: var(--muted); }
 .home .bar nav a:hover { color: var(--fg); }
+/* header: the wordmark, Work, and the one action as a button */
+.home .bar nav { align-items: center; }
+.home .bar nav .btn.primary { color: #04140C; box-shadow: none; }
+.home .btn.small { padding: 10px 16px; font-size: 14px; }
 .home .hero-copy { margin-top: auto; max-width: 640px; padding-top: 64px; }
 .home .hero h1 { font-size: clamp(46px, 8vw, 112px); line-height: .94; letter-spacing: -0.04em; font-weight: 750; font-variation-settings: "opsz" 96, "wdth" 78; margin-block: 16px 24px; }
 .home .hero h1 .ln { display: block; overflow: hidden; padding-bottom: .06em; }

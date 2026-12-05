@@ -161,20 +161,20 @@ function buildFixes() {
 }
 type Fixes = ReturnType<typeof buildFixes>
 
-// on: the section's presence; shown: each issue's illustration's presence (old and new crossfade)
-type Live = { shownIdx: number; shownStage: number; on: number; shown: number[] }
+type Live = { shownIdx: number; shownStage: number }
 type Ctx = {
   g: Fixes; st: Live; progress: React.RefObject<FixProgress>; reduce: boolean
   world: React.RefObject<THREE.Group | null>
   hologram: React.RefObject<{ main: Holo; vignettes: Holo[] } | null>
+  screenMat: React.RefObject<THREE.MeshBasicMaterial | null>; glassMat: React.RefObject<THREE.MeshPhysicalMaterial | null>
 }
 
 // One frame of the section. Outside the component because it mutates three.js objects every frame.
-function stepFixes({ g, st, progress, reduce, world, hologram }: Ctx, state: RootState, delta: number) {
+function stepFixes({ g, st, progress, world, hologram, screenMat, glassMat }: Ctx, state: RootState) {
   const w = world.current
   if (!w) return
-  const dt = Math.min(delta, 0.05), t = state.clock.elapsedTime
-  const { idx, f, active } = progress.current
+  const t = state.clock.elapsedTime
+  const { idx, f, section, present } = progress.current
   const stage = stageOf(f)
   if (idx !== st.shownIdx || stage !== st.shownStage) g.screen.draw(idx, stage)
   st.shownIdx = idx; st.shownStage = stage
@@ -195,13 +195,11 @@ function stepFixes({ g, st, progress, reduce, world, hologram }: Ctx, state: Roo
     state.camera.lookAt(0.35, -0.2, 0)
   }
 
-  // on a timer, never on scroll position: the section materialises when it becomes current and dematerialises when it
-  // stops being current; the current issue's illustration assembles while the previous one scatters
-  const toward = (v: number, goal: number, seconds: number) => (reduce ? goal : v + Math.sign(goal - v) * Math.min(Math.abs(goal - v), dt / seconds))
-  st.on = toward(st.on, active ? 1 : 0, 1.1)
+  // presence comes from the deck's transition clock (never scroll position): the section materialises as it arrives and
+  // dematerialises as it leaves; an issue's illustration and incident screen leave, then the next issue's arrive
   g.vignettes.forEach((v, i) => {
-    st.shown[i] = toward(st.shown[i], i === idx ? 1 : 0, 0.8)
-    v.grp.visible = st.shown[i] > 0.002
+    const shown = i === idx ? present : 0
+    v.grp.visible = shown > 0.002
     if (v.grp.visible) {
       v.update(t, i === idx ? k : 0, i === idx ? f : 0)
       v.grp.scale.setScalar(V_SCALE)
@@ -211,9 +209,11 @@ function stepFixes({ g, st, progress, reduce, world, hologram }: Ctx, state: Roo
   const h = hologram.current
   if (h) {
     const H = state.size.height, pr = state.viewport.dpr
-    h.main.update(t, ease(st.on), H, pr)
-    h.vignettes.forEach((hv, i) => { if (st.shown[i] > 0.002) hv.update(t, ease(st.on) * ease(st.shown[i]), H, pr) })
+    h.main.update(t, section, H, pr)
+    h.vignettes[idx].update(t, section * present, H, pr)
   }
+  if (screenMat.current) screenMat.current.opacity = section * present
+  if (glassMat.current) glassMat.current.opacity = 0.35 * section
   g.discMat.color.lerpColors(RED, GREEN, k)
 }
 
@@ -227,7 +227,9 @@ function Environment() {
 function Stage({ progress, reduce }: { progress: React.RefObject<FixProgress>; reduce: boolean }) {
   const g = useMemo(() => buildFixes(), [])
   const world = useRef<THREE.Group>(null)
-  const st = useRef<Live>({ shownIdx: -1, shownStage: -1, on: 0, shown: ISSUES.map(() => 0) })
+  const st = useRef<Live>({ shownIdx: -1, shownStage: -1 })
+  const screenMat = useRef<THREE.MeshBasicMaterial>(null)
+  const glassMat = useRef<THREE.MeshPhysicalMaterial>(null)
   const hologram = useRef<{ main: Holo; vignettes: Holo[] } | null>(null)
 
   // the illustrations render as hologram particles; the incident screen stays solid so it reads
@@ -242,7 +244,7 @@ function Stage({ progress, reduce }: { progress: React.RefObject<FixProgress>; r
     return () => { main.dispose(); vignettes.forEach((v) => v.dispose()); hologram.current = null }
   }, [g])
 
-  useFrame((state, delta) => stepFixes({ g, st: st.current, progress, reduce, world, hologram }, state, delta))
+  useFrame((state) => stepFixes({ g, st: st.current, progress, reduce, world, hologram, screenMat, glassMat }, state))
 
   return (
     <>
@@ -256,11 +258,11 @@ function Stage({ progress, reduce }: { progress: React.RefObject<FixProgress>; r
         </mesh>
         <group position={[0.82, 1.75, 0.1]} rotation={[0, -0.42, 0]}>
           <mesh geometry={g.screenGeo}>
-            <meshPhysicalMaterial color={0xffffff} roughness={0.1} transmission={1} thickness={0.2} transparent opacity={0.35} />
+            <meshPhysicalMaterial ref={glassMat} color={0xffffff} roughness={0.1} transmission={1} thickness={0.2} transparent opacity={0} />
           </mesh>
           <mesh position={[0, 0, 0.025]}>
             <planeGeometry args={[1.48, 0.9]} />
-            <meshBasicMaterial map={g.screen.tex} transparent toneMapped={false} />
+            <meshBasicMaterial ref={screenMat} map={g.screen.tex} transparent opacity={0} toneMapped={false} />
           </mesh>
         </group>
         {g.vignettes.map((v, i) => <primitive key={i} object={v.grp} />)}

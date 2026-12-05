@@ -110,7 +110,7 @@ const col = new THREE.Color()
 type Live = {
   start: number; spawn: number; travellers: Traveller[]
   hop: null | { curve: THREE.CatmullRomCurve3; t: number; passed: boolean; next: number; dur: number }
-  agentAt: number; gateFlash: number; story: number; pointer: THREE.Vector2; target: THREE.Vector2; away: number
+  agentAt: number; gateFlash: number; story: number; pointer: THREE.Vector2; target: THREE.Vector2
 }
 type Ctx = {
   world: React.RefObject<THREE.Group | null>; nodeRefs: React.RefObject<Array<THREE.Group | null>>; labelRefs: React.RefObject<Array<HTMLDivElement | null>>
@@ -136,9 +136,8 @@ function stepStory({ world, nodeRefs, labelRefs, gateRef, agentRef, gateLabel, a
       if (!ack) heroStore.bump('ev')
     }
 
-    // leaving the hero (a section change, never scroll position) plays the scatter and tilt on a timer; coming back reverses it
-    st.away = reduce ? (deck.get() !== 0 ? 1 : 0) : THREE.MathUtils.clamp(st.away + (deck.get() !== 0 ? 1 : -1) * dt / 0.9, 0, 1)
-    const away = ease(st.away)
+    // leaving the hero scatters it and tilts the camera away, on the deck's transition clock; coming back reverses it
+    const away = 1 - deck.group('hero')
 
     // framing: scene sits right on wide screens, centred on phones
     const wide = state.size.width > 820
@@ -284,7 +283,7 @@ function StorySystem({ reduce }: { reduce: boolean }) {
   const s = useRef<Live>({
     start: 0, spawn: 0, travellers: [] as Traveller[],
     hop: null as null | { curve: THREE.CatmullRomCurve3; t: number; passed: boolean; next: number; dur: number },
-    agentAt: 0, gateFlash: 0, story: 0, pointer: new THREE.Vector2(), target: new THREE.Vector2(), away: 0,
+    agentAt: 0, gateFlash: 0, story: 0, pointer: new THREE.Vector2(), target: new THREE.Vector2(),
   })
 
   useEffect(() => {

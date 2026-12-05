@@ -7,19 +7,24 @@ import { deck, issueOf } from './deck'
 
 const FixesScene = dynamic(() => import('./scenes').then((m) => m.FixesScene), { ssr: false })
 
-// idx: the issue on show; f: how far its story has played (0 broken .. 1 fixed); active: this section is current
-export type FixProgress = { idx: number; f: number; active: boolean }
+// idx: the issue whose content is showing; f: how far its story has played (0.15 broken .. 0.86 fixed);
+// section: how present the whole section is; present: how present that issue's content is (both from the deck's
+// transition clock, 0..1)
+export type FixProgress = { idx: number; f: number; section: number; present: number }
 const N = ISSUES.length
 export const stageOf = (f: number) => (f < 0.42 ? 0 : f < 0.74 ? 1 : 2)
-// each issue plays on its own clock from the moment it becomes current: a beat on "broken", then the fix
+// each issue plays on its own clock once its transition has finished: a beat on "broken", then the fix
 const HOLD_MS = 1200, FIX_MS = 2600
-const playF = (ms: number) => 0.15 + Math.min(1, Math.max(0, ms - HOLD_MS) / FIX_MS) * 0.71   // 0.15 broken .. 0.86 fixed
+const playF = (ms: number) => 0.15 + Math.min(1, Math.max(0, ms - HOLD_MS) / FIX_MS) * 0.71
+const LIFT = 16   // px the panel text travels as it leaves and arrives
 
-// "What I fix": one screen. Scroll steps change which issue is current (see deck.ts); each issue then plays
-// broken -> fixing -> fixed by itself.
+// "What I fix": one screen. Scroll steps change which issue is current (see deck.ts); every change is one timed
+// transition (the old issue leaves, the new one arrives), then the issue plays broken -> fixing -> fixed by itself.
 export function FixesSection() {
   const current = useSyncExternalStore(deck.subscribe, deck.get, () => 0)
-  const progress = useRef<FixProgress>({ idx: 0, f: 0.15, active: false })
+  const progress = useRef<FixProgress>({ idx: 0, f: 0.15, section: 0, present: 0 })
+  const panel = useRef<HTMLDivElement>(null)
+  const content = useRef<HTMLDivElement>(null)
   const [view, setView] = useState({ idx: 0, stage: 0 })
 
   useEffect(() => {
@@ -27,12 +32,20 @@ export function FixesSection() {
     let raf = 0
     const tick = () => {
       raf = requestAnimationFrame(tick)
-      const cur = deck.get(), issue = issueOf(cur)
-      const p = progress.current
-      if (issue !== null) {
-        p.idx = issue; p.active = true
-        p.f = reduce ? 1 : playF(performance.now() - deck.since())
-      } else p.active = false   // keep showing the last issue as the section leaves
+      const p = progress.current, iss = deck.issue(), section = deck.group('fixes')
+      p.idx = iss.idx; p.section = section; p.present = iss.p
+      // the issue's story runs on its own clock once it has arrived; a leaving issue holds where it was
+      if (issueOf(deck.get()) === iss.idx && (iss.entering || !deck.transitioning())) p.f = reduce ? 1 : playF(performance.now() - deck.since())
+      // the panel: the whole card comes and goes with the section; its text with the issue, rising in from below when
+      // moving down the page and dropping in from above when moving up (and leaving the opposite way)
+      if (panel.current) {
+        panel.current.style.opacity = String(section)
+        panel.current.style.transform = `translateY(${(1 - section) * LIFT * 1.5}px)`
+      }
+      if (content.current) {
+        content.current.style.opacity = String(iss.p)
+        content.current.style.transform = `translateY(${(1 - iss.p) * LIFT * (iss.entering ? iss.dir : -iss.dir)}px)`
+      }
       const stage = stageOf(p.f)
       setView((v) => (v.idx === p.idx && v.stage === stage ? v : { idx: p.idx, stage }))
     }
@@ -50,8 +63,8 @@ export function FixesSection() {
         </div>
         <div className="fixes-copy gutter">
           <div className="wrap">
-            <div className="glass fix-panel" data-stage={view.stage}>
-              <div key={view.idx} className="fix-swap">
+            <div className="glass fix-panel" data-stage={view.stage} ref={panel} style={{ opacity: 0 }}>
+              <div ref={content}>
                 <p className="label">What I fix · {String(view.idx + 1).padStart(2, '0')} / {String(N).padStart(2, '0')}</p>
                 <h2>{it.title}</h2>
                 <p className="fix-row sym"><b>Symptom</b><span>{it.sym}</span></p>
